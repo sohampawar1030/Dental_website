@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
-import { 
-  LayoutDashboard, Calendar, PlusCircle, Users, Settings as SettingsIcon, LogOut, 
+import {
+  LayoutDashboard, Calendar, PlusCircle, Users, Settings as SettingsIcon, LogOut,
   Menu, X, Loader2, CheckCircle2, AlertCircle, XCircle, Activity,
   Eye, Trash2, CalendarDays, Clock, User, Phone, Mail, Stethoscope, Paperclip,
   Search, Filter, RefreshCcw, Download, Bell, Save, Edit3
@@ -17,20 +17,16 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  // Notifications State
   const [showNotifications, setShowNotifications] = useState(false);
 
-  // Modals & Forms State
   const [viewBooking, setViewBooking] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editFormData, setEditFormData] = useState(null);
   const [deleteModalId, setDeleteModalId] = useState(null);
-  
-  // Create Form State
+
   const [formData, setFormData] = useState({
     patient_name: '',
     phone: '',
@@ -42,7 +38,6 @@ export default function AdminDashboard() {
   });
   const [saving, setSaving] = useState(false);
 
-  // Mock Settings State
   const [settingsForm, setSettingsForm] = useState({
     clinicName: 'Dental Care Pro',
     emailNotifications: true,
@@ -54,20 +49,14 @@ export default function AdminDashboard() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
-    const { data, error } = await supabase
-      .from('appointments')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Fetch error:', error);
-      toast.error('Failed to load bookings: ' + error.message);
-    } else {
-      console.log(`Fetch success: ${data?.length || 0} records returned.`);
+    try {
+      const data = await api.getAllAppointments();
       setAppointments(data || []);
       if (isRefresh) toast.success('Data refreshed successfully');
+    } catch (err) {
+      toast.error('Failed to load bookings: ' + err.message);
     }
-    
+
     setLoading(false);
     setRefreshing(false);
   }, []);
@@ -75,35 +64,24 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchAppointments();
 
-    const subscription = supabase
-      .channel('public:appointments')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, (payload) => {
-        console.log('Realtime update received for appointments:', payload);
-        fetchAppointments();
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(subscription);
-    };
+    const interval = setInterval(() => fetchAppointments(true), 30000);
+    return () => clearInterval(interval);
   }, [fetchAppointments]);
 
-  // Filtered Appointments
   const filteredAppointments = useMemo(() => {
     return appointments.filter(appt => {
-      const matchesSearch = 
+      const matchesSearch =
         appt.patient_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         appt.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         appt.phone_number?.includes(searchQuery) ||
         appt.id.includes(searchQuery);
-        
+
       const matchesStatus = statusFilter === 'all' || appt.status === statusFilter;
-      
+
       return matchesSearch && matchesStatus;
     });
   }, [appointments, searchQuery, statusFilter]);
 
-  // Analytics
   const stats = {
     total: appointments.length,
     pending: appointments.filter(a => a.status === 'pending').length,
@@ -112,7 +90,6 @@ export default function AdminDashboard() {
     rejected: appointments.filter(a => a.status === 'rejected').length,
   };
 
-  // Patients Extraction (Unique emails)
   const uniquePatients = useMemo(() => {
     const map = new Map();
     appointments.forEach(appt => {
@@ -130,43 +107,34 @@ export default function AdminDashboard() {
   }, [appointments]);
 
   const handleStatusChange = async (id, newStatus) => {
-    const { error } = await supabase
-      .from('appointments')
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (error) {
-      toast.error('Failed to update status');
-    } else {
+    try {
+      await api.updateAppointmentStatus(id, newStatus);
       let toastMsg = `Booking ${newStatus} successfully!`;
       if (newStatus === 'approved') toastMsg = 'Appointment approved';
       if (newStatus === 'rejected') toastMsg = 'Appointment rejected';
       if (newStatus === 'completed') toastMsg = 'Treatment marked completed';
-      
+
       toast.success(toastMsg);
       fetchAppointments();
-      
-      // Update local view model if open
+
       if (viewBooking && viewBooking.id === id) {
         setViewBooking({ ...viewBooking, status: newStatus });
       }
+    } catch (err) {
+      toast.error('Failed to update status');
     }
   };
 
   const confirmDelete = async () => {
     if (!deleteModalId) return;
-    
-    const { error } = await supabase
-      .from('appointments')
-      .delete()
-      .eq('id', deleteModalId);
 
-    if (error) {
-      toast.error('Failed to delete booking');
-    } else {
+    try {
+      await api.deleteAppointment(deleteModalId);
       toast.success('Booking deleted successfully');
       setDeleteModalId(null);
       fetchAppointments();
+    } catch (err) {
+      toast.error('Failed to delete booking');
     }
   };
 
@@ -174,8 +142,8 @@ export default function AdminDashboard() {
     e.preventDefault();
     setSaving(true);
 
-    const { error } = await supabase.from('appointments').insert([
-      {
+    try {
+      await api.adminCreateAppointment({
         patient_name: formData.patient_name,
         email: formData.email,
         phone_number: formData.phone,
@@ -183,14 +151,7 @@ export default function AdminDashboard() {
         preferred_time: formData.appointment_time,
         treatment: formData.treatment,
         message: formData.message,
-        status: 'approved',
-        created_by_admin: true
-      }
-    ]);
-
-    if (error) {
-      toast.error('Failed to create booking: ' + error.message);
-    } else {
+      });
       toast.success('Booking created successfully!');
       setFormData({
         patient_name: '', phone: '', email: '', appointment_date: '',
@@ -198,15 +159,16 @@ export default function AdminDashboard() {
       });
       fetchAppointments();
       setActiveTab('bookings');
+    } catch (err) {
+      toast.error('Failed to create booking: ' + err.message);
     }
     setSaving(false);
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
-    const { error } = await supabase
-      .from('appointments')
-      .update({
+    try {
+      await api.updateAppointment(editFormData.id, {
         patient_name: editFormData.patient_name,
         email: editFormData.email,
         phone_number: editFormData.phone_number,
@@ -214,17 +176,13 @@ export default function AdminDashboard() {
         preferred_time: editFormData.preferred_time,
         treatment: editFormData.treatment,
         message: editFormData.message,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', editFormData.id);
-
-    if (error) {
-      toast.error('Failed to update booking');
-    } else {
+      });
       toast.success('Booking updated successfully');
       setViewBooking(editFormData);
       setIsEditMode(false);
       fetchAppointments();
+    } catch (err) {
+      toast.error('Failed to update booking');
     }
   };
 
@@ -236,7 +194,7 @@ export default function AdminDashboard() {
     const headers = ['ID', 'Patient Name', 'Email', 'Phone', 'Treatment', 'Date', 'Time', 'Status'];
     const csvContent = [
       headers.join(','),
-      ...filteredAppointments.map(a => 
+      ...filteredAppointments.map(a =>
         [a.id, `"${a.patient_name}"`, a.email, a.phone_number, `"${a.treatment}"`, a.appointment_date, `"${a.preferred_time}"`, a.status].join(',')
       )
     ].join('\n');
@@ -256,7 +214,6 @@ export default function AdminDashboard() {
 
   const handleLogout = async () => {
     await signOut();
-    // Context handles redirect via AdminLogin or ProtectedRoute
   };
 
   const getStatusBadge = (status) => {
@@ -305,7 +262,7 @@ export default function AdminDashboard() {
   return (
     <div className="flex min-h-[calc(100vh-8rem)] w-full bg-background">
       {isSidebarOpen && <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden" onClick={() => setIsSidebarOpen(false)} />}
-      
+
       {renderSidebar()}
 
       <main className="flex-1 overflow-y-auto">
@@ -320,7 +277,7 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center gap-4">
             <div className="relative">
-              <button 
+              <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative rounded-full bg-muted/50 p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               >
@@ -329,7 +286,7 @@ export default function AdminDashboard() {
                   <span className="absolute right-1.5 top-1.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-red-500 ring-2 ring-background"></span>
                 )}
               </button>
-              
+
               {showNotifications && (
                 <div className="absolute right-0 mt-2 w-72 rounded-xl border border-border/60 bg-card p-4 shadow-luxe">
                   <h4 className="font-semibold text-foreground mb-3">Notifications</h4>
@@ -355,7 +312,6 @@ export default function AdminDashboard() {
             </div>
           ) : (
             <>
-              {/* Dashboard Overview Tab */}
               {activeTab === 'dashboard' && (
                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -414,17 +370,15 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* All Bookings Tab */}
               {activeTab === 'bookings' && (
                 <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6">
-                  {/* Toolbar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <input 
-                          type="text" 
-                          placeholder="Search patient, ID, email..." 
+                        <input
+                          type="text"
+                          placeholder="Search patient, ID, email..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           className="pl-9 pr-4 py-2 w-full sm:w-64 rounded-xl border border-border/60 bg-card text-sm outline-none focus:border-primary transition-colors"
@@ -432,7 +386,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="relative hidden sm:block">
                         <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <select 
+                        <select
                           value={statusFilter}
                           onChange={(e) => setStatusFilter(e.target.value)}
                           className="pl-9 pr-8 py-2 rounded-xl border border-border/60 bg-card text-sm outline-none focus:border-primary transition-colors appearance-none cursor-pointer"
@@ -445,7 +399,7 @@ export default function AdminDashboard() {
                         </select>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-2">
                       {statusFilter !== 'all' || searchQuery !== '' ? (
                         <button onClick={() => { setStatusFilter('all'); setSearchQuery(''); }} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -461,14 +415,12 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Responsive Data View */}
                   {filteredAppointments.length === 0 ? (
                     <div className="rounded-2xl border border-border/60 bg-card p-12 text-center text-muted-foreground">
                       No bookings found matching your filters.
                     </div>
                   ) : (
                     <>
-                      {/* Mobile Cards View (Hidden on md+) */}
                       <div className="grid grid-cols-1 gap-4 md:hidden">
                         {filteredAppointments.map(appt => (
                           <div key={appt.id} className="rounded-2xl border border-border/60 bg-card p-5 space-y-4 shadow-sm">
@@ -476,12 +428,12 @@ export default function AdminDashboard() {
                               <span className="font-mono text-xs text-muted-foreground">#{appt.id.split('-')[0]}</span>
                               {getStatusBadge(appt.status)}
                             </div>
-                            
+
                             <div>
                               <h4 className="font-display font-bold text-foreground">{appt.patient_name}</h4>
                               <p className="text-sm text-muted-foreground mt-1">{appt.treatment}</p>
                             </div>
-                            
+
                             <div className="flex items-center justify-between text-sm">
                               <div className="text-foreground">{new Date(appt.appointment_date).toLocaleDateString()}</div>
                               <div className="text-muted-foreground">{appt.preferred_time.split(' ')[0]}</div>
@@ -517,7 +469,6 @@ export default function AdminDashboard() {
                         ))}
                       </div>
 
-                      {/* Desktop Table View (Hidden on mobile) */}
                       <div className="hidden md:block rounded-2xl border border-border/60 bg-card overflow-hidden">
                         <div className="overflow-x-auto">
                           <table className="w-full text-left text-sm text-muted-foreground">
@@ -581,7 +532,6 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* Create Booking Tab */}
               {activeTab === 'create' && (
                 <div className="max-w-2xl animate-in fade-in slide-in-from-bottom-4">
                   <div className="rounded-[2rem] border border-border/60 bg-card p-6 shadow-sm md:p-8">
@@ -596,7 +546,7 @@ export default function AdminDashboard() {
                           <input type="tel" required value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary" />
                         </div>
                       </div>
-                      
+
                       <div className="space-y-2">
                         <label className="text-sm font-medium text-foreground">Email Address</label>
                         <input type="email" required value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary" />
@@ -643,7 +593,6 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* Patients Tab */}
               {activeTab === 'patients' && (
                 <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6">
                   <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
@@ -681,7 +630,6 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* Settings Tab */}
               {activeTab === 'settings' && (
                 <div className="max-w-2xl animate-in fade-in slide-in-from-bottom-4">
                   <div className="rounded-[2rem] border border-border/60 bg-card p-6 shadow-sm md:p-8">
@@ -690,7 +638,7 @@ export default function AdminDashboard() {
                         <label className="text-sm font-medium text-foreground">Clinic Name</label>
                         <input type="text" value={settingsForm.clinicName} onChange={(e) => setSettingsForm({...settingsForm, clinicName: e.target.value})} className="w-full rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary" />
                       </div>
-                      
+
                       <div className="space-y-4 border-t border-border/60 pt-6">
                         <h4 className="font-semibold text-foreground">Notification Preferences</h4>
                         <label className="flex items-center gap-3">
@@ -726,7 +674,6 @@ export default function AdminDashboard() {
         </div>
       </main>
 
-      {/* Delete Confirmation Modal */}
       {deleteModalId && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm animate-in fade-in">
           <div className="w-full max-w-sm rounded-[2rem] border border-border/60 bg-card p-6 shadow-luxe text-center animate-in zoom-in-95">
@@ -743,7 +690,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* View/Edit Booking Modal */}
       {viewBooking && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm overflow-y-auto">
           <div className="relative w-full max-w-lg my-8 rounded-[2rem] border border-border/60 bg-card p-8 shadow-luxe animate-in fade-in zoom-in-95">
@@ -760,7 +706,7 @@ export default function AdminDashboard() {
                 </button>
               )}
             </div>
-            
+
             {isEditMode ? (
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -863,7 +809,7 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                 )}
-                
+
                 {viewBooking.created_by_admin && (
                   <p className="text-xs text-primary font-medium">Created manually by Admin</p>
                 )}

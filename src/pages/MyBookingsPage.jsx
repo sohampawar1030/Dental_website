@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { Loader2, RefreshCw, Calendar, Clock, AlertCircle, CheckCircle2, XCircle, Activity, Stethoscope } from 'lucide-react';
 
 export default function MyBookingsPage() {
@@ -13,39 +13,28 @@ export default function MyBookingsPage() {
     if (!user) return;
     setLoading(true);
     setError(null);
-    
-    const { data, error: fetchError } = await supabase
-      .from('appointments')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false });
 
-    if (fetchError) {
-      setError(fetchError.message);
-    } else {
+    try {
+      const data = await api.getMyAppointments();
       setAppointments(data || []);
+    } catch (err) {
+      setError(err.message);
     }
     setLoading(false);
   }, [user]);
 
   useEffect(() => {
-    // eslint-disable-next-line
     fetchAppointments();
   }, [fetchAppointments]);
 
   const handleCancel = async (id) => {
     if (!confirm('Are you sure you want to cancel this appointment request?')) return;
-    
-    const { error: updateError } = await supabase
-      .from('appointments')
-      .update({ status: 'cancelled' })
-      .eq('id', id)
-      .eq('user_id', user.id);
 
-    if (updateError) {
-      alert('Failed to cancel appointment: ' + updateError.message);
-    } else {
+    try {
+      await api.cancelAppointment(id);
       fetchAppointments();
+    } catch (err) {
+      alert('Failed to cancel appointment: ' + err.message);
     }
   };
 
@@ -73,7 +62,7 @@ export default function MyBookingsPage() {
           <h1 className="font-display text-3xl font-bold text-foreground md:text-4xl">My Bookings</h1>
           <p className="mt-2 text-muted-foreground">Manage and track your dental appointments securely.</p>
         </div>
-        <button 
+        <button
           onClick={fetchAppointments}
           className="flex items-center gap-2 rounded-full border border-border/60 bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
         >
@@ -106,8 +95,7 @@ export default function MyBookingsPage() {
           {appointments.map((appt) => (
             <div key={appt.id} className="group relative overflow-hidden rounded-[2rem] border border-border/60 bg-card/60 p-6 shadow-luxe backdrop-blur transition-colors hover:bg-card sm:p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                
-                {/* Info block */}
+
                 <div className="flex-1 space-y-4">
                   <div className="flex flex-wrap items-center gap-3">
                     {getStatusBadge(appt.status)}
@@ -115,9 +103,9 @@ export default function MyBookingsPage() {
                       ID: {appt.id.split('-')[0]}
                     </span>
                   </div>
-                  
+
                   <h3 className="font-display text-2xl font-bold text-foreground">{appt.treatment}</h3>
-                  
+
                   <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <Stethoscope className="h-4 w-4 text-primary" />
@@ -139,16 +127,15 @@ export default function MyBookingsPage() {
                       <p className="text-sm mt-2"><span className="font-semibold text-foreground">Message:</span> <span className="text-muted-foreground">{appt.message}</span></p>
                     )}
                   </div>
-                  
+
                   <p className="text-xs text-muted-foreground mt-4">
                     Requested on {new Date(appt.created_at).toLocaleString()}
                   </p>
                 </div>
 
-                {/* Actions */}
                 {appt.status === 'pending' && (
                   <div className="flex shrink-0 items-center justify-end">
-                    <button 
+                    <button
                       onClick={() => handleCancel(appt.id)}
                       className="rounded-full border border-red-500/20 bg-red-500/10 px-5 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-500 hover:text-white"
                     >
@@ -156,7 +143,7 @@ export default function MyBookingsPage() {
                     </button>
                   </div>
                 )}
-                
+
               </div>
             </div>
           ))}

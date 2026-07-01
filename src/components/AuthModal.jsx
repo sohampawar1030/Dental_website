@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Mail, Lock, User, Phone, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { X, Lock, User, Phone, ArrowRight, Loader2, ShieldCheck, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 export default function AuthModal({ isOpen, onClose }) {
   const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -26,23 +27,19 @@ export default function AuthModal({ isOpen, onClose }) {
     setSuccess(null);
 
     if (isLogin) {
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(username, password);
       if (error) {
         setError(error.message);
       } else {
         onClose();
       }
     } else {
-      const { error, data } = await signUp(email, password, fullName, phone);
+      const { error } = await signUp(username, password, phone, fullName, email);
       if (error) {
         setError(error.message);
       } else {
-        if (data?.user?.identities?.length === 0) {
-          setError('User already exists. Please sign in.');
-        } else {
-          setSuccess('Account created successfully! You are now logged in.');
-          setTimeout(() => onClose(), 1500);
-        }
+        setSuccess('Account created successfully! You are now logged in.');
+        setTimeout(() => onClose(), 1500);
       }
     }
     setLoading(false);
@@ -113,20 +110,32 @@ export default function AuthModal({ isOpen, onClose }) {
                   placeholder="Phone Number" 
                 />
               </div>
+              <div className="relative">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-muted-foreground">
+                  <Mail className="h-4 w-4" />
+                </div>
+                <input 
+                  type="email" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-border/60 bg-background/50 py-3.5 pl-11 pr-4 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-background" 
+                  placeholder="Email (Optional)" 
+                />
+              </div>
             </>
           )}
 
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-muted-foreground">
-              <Mail className="h-4 w-4" />
+              <User className="h-4 w-4" />
             </div>
             <input 
-              type="email" 
+              type="text" 
               required 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="w-full rounded-xl border border-border/60 bg-background/50 py-3.5 pl-11 pr-4 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-background" 
-              placeholder="Email Address" 
+              placeholder="Username" 
             />
           </div>
 

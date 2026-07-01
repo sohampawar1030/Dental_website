@@ -89,31 +89,31 @@ export default function Header() {
 
       {/* Mobile Menu Overlay */}
       <div 
-        className={`fixed inset-0 z-[100] bg-background/95 backdrop-blur-xl transition-all duration-300 md:hidden flex flex-col ${
+        className={`fixed inset-0 z-[100] bg-white transition-all duration-300 md:hidden flex flex-col ${
           isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
         }`}
       >
-        <div className="flex items-center justify-between p-5">
+        <div className="flex items-center justify-between bg-white p-5">
           <Link aria-label="Ankur Dental Clinic" className="flex items-center gap-3" to="/">
             <img src="/platinum-smile.jpg" alt="Ankur Dental Clinic logo" className="h-10 w-10 rounded-full object-cover shadow-glow" />
             <span className="font-display text-base tracking-widest font-bold text-foreground uppercase">ANKUR DENTAL CLINIC</span>
           </Link>
           <button 
             onClick={() => setIsMobileMenuOpen(false)}
-            className="grid h-10 w-10 place-items-center rounded-full glass text-foreground"
+            className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-gray-600"
             aria-label="Close menu"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <nav className="flex flex-col items-center justify-center gap-8 flex-1 pb-20">
-          <a href="/" onClick={(e) => handleNavClick(e, 'home')} className="text-2xl font-display font-medium text-foreground">Home</a>
-          <a href="#about" onClick={(e) => handleNavClick(e, '#about')} className="text-2xl font-display font-medium text-foreground">About</a>
-          <a href="#services" onClick={(e) => handleNavClick(e, '#services')} className="text-2xl font-display font-medium text-foreground">Treatments</a>
-          <a href="#technology" onClick={(e) => handleNavClick(e, '#technology')} className="text-2xl font-display font-medium text-foreground">Technology</a>
-          <a href="#gallery" onClick={(e) => handleNavClick(e, '#gallery')} className="text-2xl font-display font-medium text-foreground">Results</a>
-          <a href="#faq" onClick={(e) => handleNavClick(e, '#faq')} className="text-2xl font-display font-medium text-foreground">FAQ</a>
-          <a href="#contact" onClick={(e) => handleNavClick(e, '#contact')} className="text-2xl font-display font-medium text-foreground">Contact</a>
+        <nav className="flex flex-col items-center justify-center gap-3 flex-1 bg-white px-6 pb-16">
+          <a href="/" onClick={(e) => handleNavClick(e, 'home')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">Home</a>
+          <a href="#about" onClick={(e) => handleNavClick(e, '#about')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">About</a>
+          <a href="#services" onClick={(e) => handleNavClick(e, '#services')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">Treatments</a>
+          <a href="#technology" onClick={(e) => handleNavClick(e, '#technology')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">Technology</a>
+          <a href="#gallery" onClick={(e) => handleNavClick(e, '#gallery')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">Results</a>
+          <a href="#faq" onClick={(e) => handleNavClick(e, '#faq')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">FAQ</a>
+          <a href="#contact" onClick={(e) => handleNavClick(e, '#contact')} className="w-full max-w-xs rounded-xl bg-gray-50 px-4 py-3 text-center text-base font-display font-medium text-gray-800">Contact</a>
           
           <div className="mt-4 flex flex-col items-center gap-4">
             <UserMenu />

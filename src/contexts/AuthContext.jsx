@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 
 const AuthContext = createContext({});
 
@@ -9,48 +9,53 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const token = localStorage.getItem('token');
+    if (token) {
+      api.getSession()
+        .then((data) => {
+          setUser(data.user);
+          setSession({ user: data.user });
+        })
+        .catch(() => {
+          localStorage.removeItem('token');
+          setUser(null);
+          setSession(null);
+        })
+        .finally(() => setLoading(false));
+    } else {
       setLoading(false);
-    });
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    }
   }, []);
 
-  const signUp = async (email, password, fullName, phone) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          phone_number: phone,
-        },
-      },
-    });
-    return { data, error };
+  const signUp = async (username, password, phone, fullName, email) => {
+    try {
+      const data = await api.signUp(username, password, phone, fullName, email);
+      localStorage.setItem('token', data.token);
+      setUser(data.user);
+      setSession({ user: data.user });
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: { message: err.message } };
+    }
   };
 
-  const signIn = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { data, error };
+  const signIn = async (username, password) => {
+    try {
+      const data = await api.signIn(username, password);
+      localStorage.setItem('token', data.token);
+      setUser(data.user);
+      setSession({ user: data.user });
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: { message: err.message } };
+    }
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    return { error };
+    api.signOut();
+    setUser(null);
+    setSession(null);
+    return { error: null };
   };
 
   return (

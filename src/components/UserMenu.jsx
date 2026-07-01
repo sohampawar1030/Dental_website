@@ -35,8 +35,8 @@ export default function UserMenu() {
     );
   }
 
-  const fullName = user.user_metadata?.full_name || user.email.split('@')[0];
-  const initials = fullName.substring(0, 2).toUpperCase();
+  const displayName = user.username || user.user_metadata?.full_name || 'User';
+  const initials = displayName.substring(0, 2).toUpperCase();
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -48,7 +48,7 @@ export default function UserMenu() {
           {initials}
         </div>
         <span className="max-w-[100px] truncate text-sm font-medium text-foreground">
-          {fullName}
+          {displayName}
         </span>
         <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -56,8 +56,8 @@ export default function UserMenu() {
       {isDropdownOpen && (
         <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-border/60 bg-card shadow-luxe animate-in fade-in slide-in-from-top-2">
           <div className="border-b border-border/50 px-4 py-3">
-            <p className="truncate text-sm font-medium text-foreground">{fullName}</p>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+            <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
           </div>
           <div className="p-1">
             <button 

@@ -9,6 +9,7 @@ import AdminProtectedRoute from './components/AdminProtectedRoute';
 import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import NotFoundPage from './pages/NotFoundPage';
+import ChatBot from './components/ChatBot';
 import { AuthProvider } from './contexts/AuthContext';
 
 function AppContent() {
@@ -50,10 +51,11 @@ function AppContent() {
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <AppContent />
-        <Toaster 
+      <Router>
+        <AuthProvider>
+          <AppContent />
+          <ChatBot />
+          <Toaster
           position="bottom-right" 
           toastOptions={{
             duration: 4000,

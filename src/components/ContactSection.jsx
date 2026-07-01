@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MapPin, UserCheck, ArrowRight, Lock, Loader2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import AuthModal from './AuthModal';
 import toast from 'react-hot-toast';
 
@@ -9,7 +9,6 @@ export default function ContactSection() {
   const { user } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Form State
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -26,13 +25,12 @@ export default function ContactSection() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!user) return;
-    
+
     setLoading(true);
     setError(null);
 
-    const { error: insertError } = await supabase.from('appointments').insert([
-      {
-        user_id: user.id,
+    try {
+      await api.createAppointment({
         patient_name: formData.name,
         email: formData.email,
         phone_number: formData.phone,
@@ -40,14 +38,7 @@ export default function ContactSection() {
         preferred_time: formData.time,
         treatment: formData.treatment,
         message: formData.message,
-        status: 'pending'
-      }
-    ]);
-
-    if (insertError) {
-      toast.error(insertError.message || 'Failed to submit request');
-      setError(insertError.message);
-    } else {
+      });
       toast.success('Appointment request submitted successfully!');
       setSuccess(true);
       setFormData({
@@ -59,8 +50,11 @@ export default function ContactSection() {
         treatment: 'General Consultation',
         message: ''
       });
+    } catch (err) {
+      toast.error(err.message || 'Failed to submit request');
+      setError(err.message);
     }
-    
+
     setLoading(false);
   };
 
@@ -71,16 +65,15 @@ export default function ContactSection() {
   return (
     <section className="relative mx-auto max-w-7xl px-6 py-28 md:px-10" id="contact">
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
-      
+
       <div className="reveal text-center mb-16">
         <p className="eyebrow">Contact Us</p>
         <h2 className="mt-4 font-display text-4xl md:text-5xl font-bold text-foreground">
           Let's talk about your <em className="italic text-gradient-blue not-italic-fix">smile.</em>
         </h2>
       </div>
-      
+
       <div className="grid gap-16 lg:grid-cols-2">
-        {/* Contact Info */}
         <div className="reveal flex flex-col justify-center">
           <p className="eyebrow">Contact &amp; Location</p>
           <h2 className="mt-4 font-display text-4xl font-bold text-foreground md:text-5xl">
@@ -89,7 +82,7 @@ export default function ContactSection() {
           <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
             Schedule a consultation with Dr. Akanksha Auti for expert dental evaluation and personalized treatment planning.
           </p>
-          
+
           <div className="mt-12 space-y-8">
             <div className="flex gap-4">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -113,22 +106,22 @@ export default function ContactSection() {
           </div>
 
           <div className="mt-12 flex flex-wrap gap-4">
-            <a 
-              href="https://wa.me/918668521547?text=Hello,%20I%20want%20to%20book%20a%20dental%20consultation." 
-              target="_blank" 
-              rel="noopener noreferrer" 
+            <a
+              href="https://wa.me/918668521547?text=Hello,%20I%20want%20to%20book%20a%20dental%20consultation."
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-green-500/10 px-5 py-3 text-sm font-semibold text-green-600 transition-colors hover:bg-green-500/20"
             >
               WhatsApp Us
             </a>
-            <a 
-              href="tel:+918668521547" 
+            <a
+              href="tel:+918668521547"
               className="inline-flex items-center gap-2 rounded-xl bg-blue-500/10 px-5 py-3 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-500/20"
             >
               Call Us
             </a>
-            <a 
-              href="mailto:info@ankurdental.com" 
+            <a
+              href="mailto:info@ankurdental.com"
               className="inline-flex items-center gap-2 rounded-xl bg-orange-500/10 px-5 py-3 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-500/20"
             >
               Email Us
@@ -136,11 +129,10 @@ export default function ContactSection() {
           </div>
         </div>
 
-        {/* Contact Form */}
         <div className="reveal relative">
           <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-b from-primary/5 to-transparent blur-2xl"></div>
           <div className="relative rounded-[2rem] border border-border/60 bg-card/60 p-8 shadow-luxe backdrop-blur sm:p-10 min-h-[500px] flex flex-col justify-center">
-            
+
             {!user ? (
               <div className="flex flex-col items-center justify-center text-center py-12">
                 <div className="grid h-16 w-16 place-items-center rounded-full bg-primary/10 text-primary mb-6">
@@ -150,7 +142,7 @@ export default function ContactSection() {
                 <p className="mt-4 text-muted-foreground max-w-sm">
                   Please create an account or sign in to request an appointment. This helps us manage your records securely.
                 </p>
-                <button 
+                <button
                   onClick={() => setIsAuthModalOpen(true)}
                   className="btn-glow mt-8 inline-flex items-center justify-center gap-2 rounded-xl gradient-blue px-8 py-4 text-sm font-medium text-white shadow-soft"
                 >
@@ -166,7 +158,7 @@ export default function ContactSection() {
                 <p className="mt-4 text-muted-foreground max-w-sm">
                   Thank you, {user.user_metadata?.full_name || 'Patient'}. Your appointment request has been securely submitted. Our clinic will contact you shortly to confirm.
                 </p>
-                <button 
+                <button
                   onClick={() => setSuccess(false)}
                   className="mt-8 text-sm font-semibold text-primary hover:underline"
                 >
@@ -176,7 +168,7 @@ export default function ContactSection() {
             ) : (
               <>
                 <h3 className="font-display text-2xl font-bold text-foreground">Book Your Dental Consultation</h3>
-                
+
                 {error && (
                   <div className="mt-4 rounded-xl bg-red-500/10 p-4 text-sm text-red-500 border border-red-500/20">
                     {error}
@@ -194,7 +186,7 @@ export default function ContactSection() {
                       <input type="tel" id="phone" value={formData.phone} onChange={handleChange} className="w-full rounded-xl border border-border/60 bg-background/50 px-4 py-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-background" placeholder="Phone number" required pattern="^[0-9+\s\-()]{7,15}$" disabled={loading} />
                     </div>
                   </div>
-                  
+
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="space-y-2">
                       <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
@@ -231,7 +223,7 @@ export default function ContactSection() {
                     <label htmlFor="message" className="text-sm font-medium text-foreground">Message (Optional)</label>
                     <textarea id="message" value={formData.message} onChange={handleChange} rows={3} className="w-full resize-none rounded-xl border border-border/60 bg-background/50 px-4 py-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-background" placeholder="How can we help you?" disabled={loading}></textarea>
                   </div>
-                  
+
                   <button type="submit" disabled={loading} className="btn-glow inline-flex w-full items-center justify-center gap-2 rounded-xl gradient-blue px-6 py-4 text-sm font-medium text-white shadow-soft disabled:opacity-70">
                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Request Appointment'}
                     {!loading && <ArrowRight className="h-4 w-4" />}
