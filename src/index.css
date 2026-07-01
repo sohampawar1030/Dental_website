@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 210 100% 50%;
+    --primary-foreground: 210 40% 98%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --border: 214.3 31.8% 91.4%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+  body {
+    @apply bg-background text-foreground antialiased text-[clamp(1rem,1vw+0.5rem,1.125rem)];
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+  
+  /* Prevent iOS zoom by enforcing 16px minimum */
+  input, textarea, select {
+    @apply text-base;
+  }
+  
+  /* Ensure touch targets are 44px minimum */
+  button, select {
+    min-height: 44px;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/30 backdrop-blur-md border border-white/40 shadow-soft;
+  }
+  
+  .btn-glow {
+    @apply relative transition-all duration-300;
+  }
+  .btn-glow:hover {
+    @apply shadow-[0_0_20px_rgba(59,130,246,0.5)] transform -translate-y-0.5;
+  }
+
+  .gradient-blue {
+    @apply bg-gradient-to-r from-blue-500 to-indigo-500 text-white;
+  }
+  
+  .gradient-gold {
+    @apply bg-gradient-to-r from-yellow-400 to-orange-400;
+  }
+  
+  .text-gradient-blue {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600;
+  }
+  
+  .shadow-soft {
+    @apply shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)];
+  }
+  
+  .shadow-luxe {
+    @apply shadow-[0_20px_40px_-10px_rgba(0,0,0,0.1)];
+  }
+  
+  .orb {
+    @apply absolute rounded-full blur-[100px] opacity-50 mix-blend-multiply pointer-events-none;
+  }
+  
+  .float-slow {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animated-bg {
+    background-image: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.05) 0%, transparent 50%);
+  }
+
+  .underline-grow {
+    @apply relative;
+  }
+  
+  .underline-grow::after {
+    content: '';
+    @apply absolute -bottom-1 left-0 w-0 h-0.5 bg-foreground transition-all duration-300;
+  }
+  
+  .underline-grow:hover::after, .underline-grow.active::after {
+    @apply w-full;
+  }
+
+  .hover-lift {
+    @apply transition-all duration-500;
+  }
+  
+  .hover-lift:hover {
+    @apply transform -translate-y-2 shadow-luxe border-primary/20;
+  }
+
+  .eyebrow {
+    @apply text-xs uppercase tracking-[0.2em] text-primary font-medium;
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-20px); }
+}
